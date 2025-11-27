@@ -1,0 +1,451 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Çiçek Animasyonu — Bloom & Particles</title>
+<style>
+  :root{
+    --bg1:#071123;
+    --bg2:#081824;
+    --leaf:#0fb07a;
+    --leaf-dark:#087a52;
+    --petal1:#ff0303;
+    --petal2:#a600ff;
+    --center:#ffeaa7;
+    --glow:#7ef3d7;
+  }
+  
+
+
+  html,body{height:100%;margin:0;font-family:Inter,Segoe UI,Helvetica,Arial;}
+
+  body{
+    background:
+      radial-gradient(600px 400px at 10% 10%, rgba(126,243,215,0.06), transparent 10%),
+      linear-gradient(180deg,var(--bg1), var(--bg2));
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    overflow:hidden;
+    color:#fff;
+    padding:28px;
+  }
+
+  /* sahne (kontainer) */
+  .stage{
+    width:min(760px,94vw);
+    height:min(520px,78vh);
+    position:relative;
+    border-radius:14px;
+    overflow:hidden;
+    box-shadow: 0 20px 60px rgba(3,6,10,0.6), inset 0 1px 0 rgba(255,255,255,0.02);
+    background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+    padding:18px;
+  }
+
+  /* toprak bandı */
+  .ground{
+    position:absolute;
+    left:0; right:0; bottom:0;
+    height:140px;
+    background: linear-gradient(0deg, rgba(0,0,0,0.55), transparent 40%);
+    display:flex;
+    align-items:flex-end;
+    justify-content:center;
+    gap:14px;
+    z-index:6;
+    pointer-events:none;
+  }
+
+  /* çiçek kümesi */
+  .bunch{
+    position:absolute;
+    left:50%;
+    transform:translateX(-50%);
+    bottom:50px;
+    width:520px;
+    height:360px;
+    pointer-events:auto;
+  }
+
+  /* her bir çiçek (sabit pozisyonlar) */
+  .flower{
+    position:absolute;
+    bottom:0;
+    transform-origin: bottom center;
+    animation: sway 4.8s ease-in-out infinite;
+    filter: drop-shadow(0 8px 18px rgba(10,30,30,0.35));
+  }
+
+  .flower.f1{ left:26%; transform-origin: bottom center; animation-delay: .1s; }
+  .flower.f2{ left:50%; transform-origin: bottom center; animation-delay: .3s; }
+  .flower.f3{ left:74%; transform-origin: bottom center; animation-delay: .05s; }
+
+  @keyframes sway{
+    0% { transform: translateY(0) rotate(0deg) scale(1); }
+    50%{ transform: translateY(-3px) rotate(2deg) scale(1.01); }
+    100%{ transform: translateY(0) rotate(0deg) scale(1); }
+  }
+
+  /* sap */
+  .stem{
+    width:6px;
+    height:160px;
+    background: linear-gradient(180deg,var(--leaf), var(--leaf-dark));
+    border-radius:4px;
+    position:absolute;
+    left:50%;
+    transform:translateX(-50%);
+    bottom:0;
+    box-shadow: inset 0 -6px 12px rgba(0,0,0,0.15);
+  }
+
+  /* yapraklar */
+  .leaf{
+    width:70px;
+    height:46px;
+    background: linear-gradient(90deg,var(--leaf), var(--leaf-dark));
+    position:absolute;
+    border-radius:60px 60px 10px 60px;
+    transform-origin: left center;
+    bottom:42px;
+    left:calc(50% - 64px);
+    opacity:0.98;
+    box-shadow: 0 6px 12px rgba(4,10,6,0.3);
+    animation: leafGrow .9s cubic-bezier(.2,.9,.3,1) forwards;
+  }
+  .flower.f1 .leaf{ transform: translate(-90px, -18px) rotate(-28deg) scale(.95); animation-delay:.25s; }
+  .flower.f1 .leaf.r{ left:auto; right:calc(50% - 62px); transform: translate(36px,-6px) rotate(12deg) scale(.88); animation-delay:.28s; }
+
+  .flower.f2 .leaf{ transform: translate(-72px, -8px) rotate(-20deg) scale(1); animation-delay:.45s; }
+  .flower.f2 .leaf.r{ left:auto; right:calc(50% - 72px); transform: translate(46px,0px) rotate(16deg) scale(.92); animation-delay:.48s; }
+
+  .flower.f3 .leaf{ transform: translate(-96px, -22px) rotate(-32deg) scale(.92); animation-delay:.15s; }
+  .flower.f3 .leaf.r{ left:auto; right:calc(50% - 84px); transform: translate(58px,-4px) rotate(18deg) scale(.86); animation-delay:.18s; }
+
+  @keyframes leafGrow{
+    0%{ transform: scale(0.1) translateY(28px); opacity:0 }
+    60%{ opacity:1 }
+    100%{ transform: scale(1) translateY(0) }
+  }
+
+  /* çiçek kafası: petaller + merkez. Bloom (açılma) animasyonu uygulanacak */
+  .head{
+    position:absolute;
+    width:120px;
+    height:120px;
+    left:50%;
+    transform:translateX(-50%) translateY(-40px) scale(0);
+    bottom:150px;
+    pointer-events:none;
+    animation: bloom .9s cubic-bezier(.18,.9,.28,1) forwards;
+  }
+
+  .flower.f1 .head{ animation-delay: .3s; }
+  .flower.f2 .head{ animation-delay: .55s; }
+  .flower.f3 .head{ animation-delay: .1s; }
+
+  @keyframes bloom{
+    0%{ transform: translateX(-50%) translateY(20px) scale(.2); opacity:0 }
+    70%{ opacity:1 }
+    100%{ transform: translateX(-50%) translateY(-40px) scale(1) }
+  }
+
+  /* petal şekli oluşturmak için pseudo-elementlerle 6 petal */
+  .petal{
+    position:absolute;
+    width:68px;
+    height:88px;
+    background: radial-gradient(circle at 35% 30%, var(--petal1), var(--petal2));
+    border-radius: 70% 70% 40% 40%;
+    transform-origin: center 80%;
+    left:50%;
+    top:10%;
+    opacity:0.98;
+    box-shadow: 0 8px 18px rgba(80,160,150,0.14);
+  }
+  /* her bir petali açılmış gibi döndür */
+  .petal.p1{ transform: translateX(-50%) rotate(-10deg) translateY(-6px); }
+  .petal.p2{ transform: translateX(-50%) rotate(30deg) translateY(4px); }
+  .petal.p3{ transform: translateX(-50%) rotate(70deg) translateY(14px); }
+  .petal.p4{ transform: translateX(-50%) rotate(110deg) translateY(14px); }
+  .petal.p5{ transform: translateX(-50%) rotate(150deg) translateY(4px); }
+  .petal.p6{ transform: translateX(-50%) rotate(190deg) translateY(-6px); }
+
+  /* petallere hafif açılma animasyonu (scale) */
+  .petal{
+    transform-origin: 50% 70%;
+    animation: petalOpen .9s cubic-bezier(.2,.9,.3,1) forwards;
+  }
+  .flower.f1 .petal{ animation-delay:.32s; }
+  .flower.f2 .petal{ animation-delay:.58s; }
+  .flower.f3 .petal{ animation-delay:.12s; }
+
+  @keyframes petalOpen{
+    0%{ transform: translateX(-50%) rotate(0deg) scale(.2); opacity:0 }
+    60%{ opacity:1 }
+    100%{ transform: translateX(-50%) rotate(var(--r,0deg)) scale(1) }
+  }
+
+  /* merkez daire */
+  .center{
+    position:absolute;
+    left:50%;
+    top:50%;
+    transform: translate(-50%,-50%) scale(0.001);
+    width:34px;
+    height:34px;
+    border-radius:50%;
+    background: radial-gradient(circle at 40% 30%, #fff7d6, var(--center));
+    box-shadow: 0 6px 20px rgba(255,225,120,0.14), 0 0 40px rgba(255,220,120,0.06) inset;
+    border: 2px solid rgba(255,220,120,0.45);
+    animation: centerPop .7s cubic-bezier(.2,.9,.3,1) forwards;
+  }
+  .flower.f1 .center{ animation-delay:.5s; }
+  .flower.f2 .center{ animation-delay:.78s; }
+  .flower.f3 .center{ animation-delay:.28s; }
+
+  @keyframes centerPop{
+    0%{ transform: translate(-50%,-50%) scale(.08); opacity:0 }
+    70%{ opacity:1 }
+    100%{ transform: translate(-50%,-50%) scale(1) }
+  }
+
+  /* parıltı etraf */
+  .glow{
+    position:absolute;
+    left:50%;
+    top:46%;
+    transform:translate(-50%,-50%);
+    width:220px;
+    height:120px;
+    pointer-events:none;
+    background: radial-gradient(closest-side, rgba(126,243,215,0.06), transparent 55%);
+    filter: blur(18px);
+    z-index:2;
+  }
+
+  /* partiküller için konteyner */
+  .particles{
+    position:absolute;
+    left:0; right:0; top:0; bottom:0;
+    pointer-events:none;
+    z-index:8;
+    overflow:visible;
+  }
+
+  /* küçük footer / imza isteğe bağlı */
+  .note{
+    text-align: center;
+    position:absolute;
+    top:14px;
+    left:150px;
+    z-index:9;
+    font-size:14px;
+    opacity:0.95;
+  }
+
+  /* responsive küçültmeler */
+  @media (max-width:640px){
+    .bunch{ width:360px; height:260px; bottom:70px; }
+    .head{ width:86px; height:86px; bottom:120px; }
+    .stem{ height:120px; }
+    .ground{ height:110px; }
+  }
+
+</style>
+</head>
+<body>
+  <div class="stage" role="img" aria-label="Çiçek animasyonu — açılan çiçekler ve yükselen ışıklar">
+    <div class="note"> <p>Yorulduğunu mu hissediyorsun? <strong>Yanındayım</strong> Kafan mı karışık? <strong>Dinliyorum</strong>
+    <p>Kaybolmuş gibi mi hissediyorsun? <strong>Elim hep uzanır sana.<h3>Unutma <strong>Her Zaman Yanınadyım Seni Seviyorum</strong></h3   > </p>
+    </div>
+
+    <!-- particles -->
+    <div class="particles" id="particles"></div>
+
+    <!-- glow arka plan -->
+    <div class="glow" aria-hidden="true"></div>
+
+    <!-- ground (sahne alt bandı) -->
+    <div class="ground" aria-hidden="true">
+      <!-- küçük dekoratif otlar (SVG) -->
+      <svg width="140" height="90" viewBox="0 0 140 90" style="opacity:.95">
+        <g transform="translate(70,72)">
+          <path d="M-58 18 C-40 6 -30 -20 -10 -24" stroke="#0b704f" stroke-width="3" fill="none" stroke-linecap="round"/>
+          <path d="M-30 22 C-18 2 -2 -12 14 -20" stroke="#0f9870" stroke-width="3" fill="none" stroke-linecap="round"/>
+          <ellipse rx="42" ry="16" fill="rgba(7,20,10,0.35)"></ellipse>
+        </g>
+      </svg>
+    </div>
+    
+
+    <!-- çiçek kümesi -->
+    <div class="bunch" id="bunch">
+
+      <!-- Flower 1 (sol) -->
+      <div  class="flower f1" role="presentation" aria-hidden="true" style="z-index:7," >
+        <div class="stem" style="left:50%; transform:translateX(-50%);"></div>
+
+        <div class="leaf" aria-hidden="true"></div>
+        <div class="leaf r" aria-hidden="true"></div>
+
+        <div class="head">
+          <div class="petal p1" style="--r:-40deg"></div>
+          <div class="petal p2" style="--r:50deg"></div>
+          <div class="petal p3" style="--r:100deg"></div>
+          <div class="petal p4" style="--r:10deg"></div>
+          <div class="petal p5" style="--r:250deg"></div>
+          <div class="petal p6" style="--r:190deg"></div>
+          <div class="center"></div>
+        </div>
+      </div>
+
+      <!-- Flower 2 (orta) -->
+      <div  class="flower f2" role="presentation" aria-hidden="true"  style="--petal1:#ffffff; --petal2:#a600ff; --center:#ffeaa7;">  
+        <div class="stem" style="left:50%; transform:translateX(-50%); height:176px;"></div>
+        
+        <div class="leaf" aria-hidden="true"></div>
+        <div class="leaf r" aria-hidden="true"></div>
+
+        <div class="head">
+          <div class="petal p1" style="--r:-10deg"></div>
+          <div class="petal p2" style="--r:34deg"></div>
+          <div class="petal p3" style="--r:68deg"></div>
+          <div class="petal p4" style="--r:112deg"></div>
+          <div class="petal p5" style="--r:248deg"></div>
+          <div class="petal p6" style="--r:292deg"></div>
+          <div class="center"></div>
+        </div>
+      </div>
+
+      <!-- Flower 3 (sağ) -->
+      <div class="flower f3" role="presentation" aria-hidden="true" style="z-index:7">
+        <div class="stem" style="left:50%; transform:translateX(-50%);"></div>
+
+        <div class="leaf" aria-hidden="true"></div>
+        <div class="leaf r" aria-hidden="true"></div>
+
+        <div class="head">
+          <div class="petal p1" style="--r:-52deg"></div>
+          <div class="petal p2" style="--r:28deg"></div>
+          <div class="petal p3" style="--r:72deg"></div>
+          <div class="petal p4" style="--r:108deg"></div>
+          <div class="petal p5" style="--r:252deg"></div>
+          <div class="petal p6" style="--r:196deg"></div>
+          <div class="center"></div>
+        </div>
+      </div>
+      
+    </div>
+
+  </div>
+
+<script>
+/*
+ Particles: sayfa açıldığında yukarı çıkan noktalar oluşturur.
+ - farklı x aralıkları ve süreleri kullanır
+ - doğal his için rastgele varyasyon
+*/
+
+const particlesRoot = document.getElementById('particles');
+const stage = document.querySelector('.stage');
+
+function rand(min,max){ return Math.random()*(max-min)+min; }
+
+function makeParticle(xMinPercent, xMaxPercent){
+  const el = document.createElement('div');
+  el.className = 'particle';
+  // stil direkt veriyoruz (küçük inline particle, çünkü CSS sınıfı yok)
+  const size = Math.round(rand(3,9));
+  el.style.width = size + 'px';
+  el.style.height = size + 'px';
+  // x konumu sahne genişliğine göre
+  const stageRect = stage.getBoundingClientRect();
+  const xPercent = rand(xMinPercent, xMaxPercent);
+  el.style.left = ( stageRect.width * (xPercent/100)) + 'px';
+  // başlangıç alt pozisyon
+  el.style.bottom = (rand(10,100)) + 'px';
+  el.style.position = 'absolute';
+  el.style.borderRadius = '999px';
+  el.style.pointerEvents = 'none';
+  el.style.zIndex = 5;
+  el.style.background = `radial-gradient(circle at 30% 30%, rgba(255,255,255,0.95), rgba(126,243,215,0.9))`;
+  el.style.filter = 'blur(1.2px)';
+  el.style.opacity = rand(0.6,0.95);
+  // animation duration & translateY distance
+  const dur = rand(3.0,6.0);
+  const rise = rand(180,480);
+  el.style.transition = `transform ${dur}s linear, opacity ${dur}s linear`;
+  // küçük x drift
+  const drift = rand(-40,110);
+
+  // append then animate in next frame
+  particlesRoot.appendChild(el);
+  requestAnimationFrame(() => {
+    el.style.transform = `translateY(-${rise}px) translateX(${drift}px) scale(${rand(0.6,1.2)})`;
+    el.style.opacity = 0;
+  });
+
+  // remove after done
+  setTimeout(()=> el.remove(), (dur*1000)+150);
+}
+
+// sürekli üretim, üç bölgeden (sol-orta-sağ) üretelim
+let particleInterval = null;
+function startParticles(){
+  if(particleInterval) return;
+  particleInterval = setInterval(()=>{
+    // her tick 1-3 parça
+    const count = Math.floor(rand(1,3.3));
+    for(let i=0;i<count;i++){
+      // rastgele bölge: sol(15-35), orta(40-60), sağ(65-85)
+      const region = Math.random();
+      if(region < 0.35) makeParticle(15,100);
+      else if(region < 0.75) makeParticle(40,60);
+      else makeParticle(70,110);
+    }
+  }, 260);
+}
+
+function stopParticles(){
+  if(particleInterval){ clearInterval(particleInterval); particleInterval = null; }
+}
+
+// başlat
+startParticles();
+
+// Fareyle etkileşim: imleç ile yaklaştıkça çiçek hafifçe tepki versin (ölçü: scale)
+const bunch = document.getElementById('bunch');
+stage.addEventListener('mousemove', (e)=>{
+  const rect = stage.getBoundingClientRect();
+  const cx = rect.left + rect.width/2;
+  const dx = (e.clientX - cx) / (rect.width/2); // -1 .. 1
+  // uygulama: çiçekleri hafifçe sola/sağa kaydır
+  const flowers = document.querySelectorAll('.flower');
+  flowers.forEach((f, i)=>{
+    const max = 6 + (i*2);
+    f.style.transform = `translateY(${ -Math.abs(dx)*4 }px) rotate(${dx*max}deg)`;
+  });
+});
+stage.addEventListener('mouseleave', ()=>{
+  // sıfırla
+  const flowers = document.querySelectorAll('.flower');
+  flowers.forEach((f)=>{
+    f.style.transform = '';
+  });
+});
+
+// accessibility: ESC tuşu ile partikülleri durdur/başlat
+let running = true;
+document.addEventListener('keydown', (e)=>{
+  if(e.key === 'Escape'){ 
+    running = !running;
+    if(running) startParticles(); else stopParticles();
+  }
+});
+
+</script>
+</body>
+</html>
